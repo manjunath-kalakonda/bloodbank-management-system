@@ -1,0 +1,120 @@
+<div class="dashboard-grid">
+    <div class="card stat-card">
+        <div class="stat-icon red"><i class="fa-solid fa-boxes-stacked"></i></div>
+        <div class="stat-info">
+            <h3>Total Blood Units</h3>
+            <p id="stat-bloodUnits">-</p>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon blue"><i class="fa-solid fa-hand-holding-medical"></i></div>
+        <div class="stat-info">
+            <h3>Registered Donors</h3>
+            <p id="stat-donors">-</p>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon orange"><i class="fa-solid fa-bed-pulse"></i></div>
+        <div class="stat-info">
+            <h3>Registered Patients</h3>
+            <p id="stat-patients">-</p>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon green"><i class="fa-solid fa-syringe"></i></div>
+        <div class="stat-info">
+            <h3>Total Donations</h3>
+            <p id="stat-donations">-</p>
+        </div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 2fr 1fr; gap: 24px;">
+    <!-- Recent Blood Units Box -->
+    <div class="card" style="padding: 0; overflow: hidden;">
+        <div style="padding: 24px; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center;">
+            <h3 style="margin: 0; font-size: 16px;">Blood Inventory Overview</h3>
+            <a href="#inventory" class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;">View All</a>
+        </div>
+        <div style="padding: 24px;">
+            <div id="dashboard-inventory-chart" style="display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 20px;">
+                <!-- Dynamically populated with badges for each blood type count -->
+                <div class="loader" id="inventory-loader"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="card">
+        <h3 style="margin-bottom: 16px; font-size: 16px;">Quick Actions</h3>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            <a href="#donors" class="btn btn-outline" style="justify-content: flex-start;">
+                <i class="fa-solid fa-plus" style="width: 20px;"></i> Add New Donor
+            </a>
+            <a href="#patients" class="btn btn-outline" style="justify-content: flex-start;">
+                <i class="fa-solid fa-plus" style="width: 20px;"></i> Register Patient
+            </a>
+            <a href="#donations" class="btn btn-outline" style="justify-content: flex-start;">
+                <i class="fa-solid fa-plus" style="width: 20px;"></i> Record Donation
+            </a>
+            <a href="#blood-requests" class="btn btn-outline" style="justify-content: flex-start;">
+                <i class="fa-solid fa-list-check" style="width: 20px;"></i> Blood Requests
+            </a>
+            <a href="#transfusions" class="btn btn-outline" style="justify-content: flex-start;">
+                <i class="fa-solid fa-plus" style="width: 20px;"></i> Issue Blood
+            </a>
+        </div>
+    </div>
+</div>
+
+<script>
+window.initDashboardView = async function(app) {
+    try {
+        // Fetch all generic data parallel
+        const [unitsRes, donorsRes, patientsRes, donationsRes] = await Promise.all([
+            window.API.getBloodUnits().catch(() => ({ data: [] })),
+            window.API.getDonors().catch(() => ({ data: [] })),
+            window.API.getPatients().catch(() => ({ data: [] })),
+            window.API.getDonations().catch(() => ({ data: [] }))
+        ]);
+
+        const units = unitsRes.data || [];
+        
+        document.getElementById('stat-bloodUnits').textContent = units.length;
+        document.getElementById('stat-donors').textContent = (donorsRes.data || []).length;
+        document.getElementById('stat-patients').textContent = (patientsRes.data || []).length;
+        document.getElementById('stat-donations').textContent = (donationsRes.data || []).length;
+
+        // Inventory overview
+        const inventoryLoader = document.getElementById('inventory-loader');
+        if (inventoryLoader) inventoryLoader.remove();
+
+        const chartContainer = document.getElementById('dashboard-inventory-chart');
+        
+        // Group blood units by blood group
+        const counts = {};
+        units.forEach(u => {
+            counts[u.blood_group] = (counts[u.blood_group] || 0) + 1;
+        });
+
+        const groups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
+        
+        let html = '';
+        groups.forEach(group => {
+            const count = counts[group] || 0;
+            const badgeClass = count === 0 ? 'badge-red' : (count > 5 ? 'badge-green' : 'badge-orange');
+            html += `
+                <div style="background: var(--bg-color); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; min-width: 100px; text-align: center;">
+                    <div style="font-size: 20px; font-weight: 700; color: var(--primary-color); margin-bottom: 4px;">${group}</div>
+                    <span class="badge ${badgeClass}">${count} Units</span>
+                </div>
+            `;
+        });
+        
+        chartContainer.innerHTML = html;
+
+    } catch (err) {
+        console.error('Error loading dashboard:', err);
+    }
+};
+</script>

@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blood Bank Management System</title>
+    <!-- Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- Styles -->
+    <link rel="stylesheet" href="./css/index.css">
+</head>
+<body>
+    <div id="app" class="app-container">
+        <!-- Sidebar Navigation -->
+        <aside id="sidebar" class="sidebar hidden">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <i class="fa-solid fa-droplet icon-droplet"></i>
+                    <span>LifeDrop</span>
+                </div>
+            </div>
+            <!-- Admin Navigation -->
+            <nav id="nav-admin" class="sidebar-nav">
+                <a href="#dashboard" class="nav-item active" data-route="dashboard">
+                    <i class="fa-solid fa-chart-pie"></i> Dashboard
+                </a>
+                <a href="#donors" class="nav-item" data-route="donors">
+                    <i class="fa-solid fa-hand-holding-medical"></i> Donors
+                </a>
+                <a href="#patients" class="nav-item" data-route="patients">
+                    <i class="fa-solid fa-bed-pulse"></i> Patients
+                </a>
+                <a href="#donations" class="nav-item" data-route="donations">
+                    <i class="fa-solid fa-syringe"></i> Donations
+                </a>
+                <a href="#inventory" class="nav-item" data-route="inventory">
+                    <i class="fa-solid fa-boxes-stacked"></i> Blood Inventory
+                </a>
+                <a href="#transfusions" class="nav-item" data-route="transfusions">
+                    <i class="fa-solid fa-truck-medical"></i> Transfusions
+                </a>
+                <a href="#blood-requests" class="nav-item" data-route="blood-requests">
+                    <i class="fa-solid fa-list-check"></i> Blood Requests
+                </a>
+            </nav>
+
+            <!-- User Navigation -->
+            <nav id="nav-user" class="sidebar-nav hidden">
+                <a href="#user-dashboard" class="nav-item active" data-route="user-dashboard">
+                    <i class="fa-solid fa-chart-pie"></i> My Dashboard
+                </a>
+                <a href="#user-donate" class="nav-item" data-route="user-donate">
+                    <i class="fa-solid fa-hand-holding-medical"></i> Donate Blood
+                </a>
+                <a href="#user-request" class="nav-item" data-route="user-request">
+                    <i class="fa-solid fa-hospital-user"></i> Blood Center
+                </a>
+                <a href="#user-requests" class="nav-item" data-route="user-requests">
+                    <i class="fa-solid fa-clock-rotate-left"></i> Request History
+                </a>
+            </nav>
+            <div class="sidebar-footer">
+                <button id="logout-btn" class="btn btn-outline btn-full">
+                    <i class="fa-solid fa-arrow-right-from-bracket"></i> Logout
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content Area -->
+        <main id="main-content" class="main-content">
+            <header class="topbar">
+                <h1 id="page-title">Dashboard</h1>
+                <div class="topbar-right">
+                    <div class="user-profile">
+                        <div class="avatar"><i class="fa-solid fa-user"></i></div>
+                        <span id="user-name">Admin</span>
+                    </div>
+                </div>
+            </header>
+            
+            <div id="dynamic-view" class="view-container">
+                <!-- Views will be injected here via JavaScript -->
+            </div>
+        </main>
+    </div>
+
+    <!-- Scripts -->
+    <script src="./js/api.js"></script>
+    <script src="./js/app.js"></script>
+</body>
+</html>

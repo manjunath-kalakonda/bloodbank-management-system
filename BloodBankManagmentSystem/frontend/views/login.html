@@ -1,0 +1,73 @@
+<div class="auth-wrapper" style="position: fixed; inset: 0; z-index: 50; overflow-y: auto;">
+    <div class="auth-card">
+        <div class="auth-logo">
+            <i class="fa-solid fa-droplet"></i>
+        </div>
+        <h2 class="auth-title">Welcome</h2>
+        <p class="auth-subtitle">Sign in to LifeDrop to continue</p>
+
+        <form id="login-form">
+            <div class="form-group" style="text-align: left; position: relative;">
+                <label class="form-label" for="email">Email Address</label>
+                <div style="position: relative;">
+                    <i class="fa-solid fa-envelope" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); font-size: 14px;"></i>
+                    <input type="email" id="email" name="email" class="form-control" required placeholder="yourname@email.com" style="padding-left: 44px;">
+                </div>
+            </div>
+            <div class="form-group" style="text-align: left;">
+                <label class="form-label" for="password">Password</label>
+                <div style="position: relative;">
+                    <i class="fa-solid fa-lock" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); font-size: 14px;"></i>
+                    <input type="password" id="password" name="password" class="form-control" required placeholder="••••••••" style="padding-left: 44px;">
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-primary btn-full btn-auth" id="login-btn">
+                <span>Sign In</span>
+                <i class="fa-solid fa-arrow-right-long" style="margin-left: 8px;"></i>
+            </button>
+        </form>
+
+        <p style="margin-top: 32px; color: var(--text-secondary); font-size: 14px; font-weight: 500;">
+            New to LifeDrop? <a href="#register" style="color: var(--primary-color); font-weight: 700;">Create an Account</a>
+        </p>
+    </div>
+</div>
+
+<script>
+window.initLoginView = function(app) {
+    const form = document.getElementById('login-form');
+    const btn = document.getElementById('login-btn');
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const email = form.email.value;
+        const password = form.password.value;
+        
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<div class="loader" style="width: 16px; height: 16px; border-width: 2px;"></div>';
+        btn.disabled = true;
+
+        try {
+            const data = await window.API.login({ email, password });
+            localStorage.setItem('token', data.data.token);
+            localStorage.setItem('user', JSON.stringify({
+                id: data.data.user.id,
+                name: data.data.user.username,
+                role: data.data.user.role,
+                donor_id: data.data.user.donor_id,
+                patient_id: data.data.user.patient_id
+            }));
+            
+            app.showNotification('Login successful', 'success');
+            window.location.hash = data.data.user.role === 'admin' ? 'dashboard' : 'user-dashboard';
+        } catch (error) {
+            app.showNotification(error.message || 'Enter correct email and password.', 'error');
+        } finally {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }
+    });
+};
+</script>

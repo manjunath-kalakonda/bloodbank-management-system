@@ -1,0 +1,156 @@
+<div class="auth-wrapper" style="position: fixed; inset: 0; z-index: 50; overflow-y: auto;">
+    <div class="auth-card" style="max-width: 500px; padding: 40px;">
+        <div class="auth-logo">
+            <i class="fa-solid fa-heart-pulse"></i>
+        </div>
+        <h2 class="auth-title">Join LifeDrop</h2>
+        <p class="auth-subtitle">Register to Donate or Request Blood</p>
+
+        <form id="register-form">
+            <div class="form-group" style="text-align: left;">
+                <label class="form-label" for="name">Full Name</label>
+                <div style="position: relative;">
+                    <i class="fa-solid fa-user" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); font-size: 14px;"></i>
+                    <input type="text" id="name" name="name" class="form-control" required placeholder="John Doe" style="padding-left: 44px;">
+                </div>
+            </div>
+            <div class="form-group" style="text-align: left;">
+                <label class="form-label" for="email">Email Address</label>
+                <div style="position: relative;">
+                    <i class="fa-solid fa-envelope" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); font-size: 14px;"></i>
+                    <input type="email" id="email" name="email" class="form-control" required placeholder="yourname@email.com" style="padding-left: 44px;">
+                </div>
+            </div>
+            <div class="form-group" style="text-align: left; display: flex; gap: 16px;">
+                <div style="flex: 1;">
+                    <label class="form-label" for="blood_group">Blood Group</label>
+                    <select id="blood_group" name="blood_group" class="form-control" required>
+                        <option value="">Select...</option>
+                        <option value="A+">A+</option><option value="A-">A-</option>
+                        <option value="B+">B+</option><option value="B-">B-</option>
+                        <option value="AB+">AB+</option><option value="AB-">AB-</option>
+                        <option value="O+">O+</option><option value="O-">O-</option>
+                    </select>
+                </div>
+                <div style="flex: 1;">
+                    <label class="form-label">Date of Birth</label>
+                    <div style="display: flex; gap: 8px;">
+                        <select id="dob_month" name="dob_month" class="form-control" required style="flex: 1.2;">
+                            <option value="">Month</option>
+                            <option value="01">Jan</option><option value="02">Feb</option>
+                            <option value="03">Mar</option><option value="04">Apr</option>
+                            <option value="05">May</option><option value="06">Jun</option>
+                            <option value="07">Jul</option><option value="08">Aug</option>
+                            <option value="09">Sep</option><option value="10">Oct</option>
+                            <option value="11">Nov</option><option value="12">Dec</option>
+                        </select>
+                        <select id="dob_day" name="dob_day" class="form-control" required style="flex: 0.8;">
+                            <option value="">Day</option>
+                        </select>
+                        <select id="dob_year" name="dob_year" class="form-control" required style="flex: 1;">
+                            <option value="">Year</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <div class="form-group" style="text-align: left;">
+                <label class="form-label" for="password">Security Password</label>
+                <div style="position: relative;">
+                    <i class="fa-solid fa-shield-halved" style="position: absolute; left: 16px; top: 50%; transform: translateY(-50%); color: var(--text-secondary); font-size: 14px;"></i>
+                    <input type="password" id="password" name="password" class="form-control" required placeholder="••••••••" style="padding-left: 44px;">
+                </div>
+            </div>
+            
+            <button type="submit" class="btn btn-primary btn-full btn-auth" id="register-btn">
+                <span>Create My Account</span>
+                <i class="fa-solid fa-user-plus" style="margin-left: 8px;"></i>
+            </button>
+        </form>
+
+        <p style="margin-top: 32px; color: var(--text-secondary); font-size: 14px; font-weight: 500;">
+            Already with us? <a href="#login" style="color: var(--primary-color); font-weight: 700;">Sign in here</a>
+        </p>
+    </div>
+</div>
+
+<script>
+window.initRegisterView = function(app) {
+    const form = document.getElementById('register-form');
+    const btn = document.getElementById('register-btn');
+    const dobMonth = document.getElementById('dob_month');
+    const dobDay = document.getElementById('dob_day');
+    const dobYear = document.getElementById('dob_year');
+
+    // Populate year dropdown: current year down to 1920
+    const currentYear = new Date().getFullYear();
+    for (let y = currentYear; y >= 1920; y--) {
+        const opt = document.createElement('option');
+        opt.value = y;
+        opt.textContent = y;
+        dobYear.appendChild(opt);
+    }
+
+    // Populate day dropdown based on selected month/year
+    function updateDays() {
+        const selectedDay = dobDay.value;
+        const month = parseInt(dobMonth.value) || 1;
+        const year = parseInt(dobYear.value) || currentYear;
+        const daysInMonth = new Date(year, month, 0).getDate();
+
+        // Clear existing day options (keep the placeholder)
+        while (dobDay.options.length > 1) {
+            dobDay.remove(1);
+        }
+        for (let d = 1; d <= daysInMonth; d++) {
+            const opt = document.createElement('option');
+            opt.value = String(d).padStart(2, '0');
+            opt.textContent = d;
+            dobDay.appendChild(opt);
+        }
+        // Restore previous selection if still valid
+        if (parseInt(selectedDay) <= daysInMonth) {
+            dobDay.value = selectedDay;
+        }
+    }
+
+    // Initialize days and update when month/year changes
+    updateDays();
+    dobMonth.addEventListener('change', updateDays);
+    dobYear.addEventListener('change', updateDays);
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        
+        const name = form.name.value;
+        const email = form.email.value;
+        const password = form.password.value;
+        const blood_group = form.blood_group.value;
+
+        // Assemble date from the three dropdowns
+        const yy = dobYear.value;
+        const mm = dobMonth.value;
+        const dd = dobDay.value;
+        if (!yy || !mm || !dd) {
+            app.showNotification('Please select a complete date of birth', 'error');
+            return;
+        }
+        const date_of_birth = `${yy}-${mm}-${dd}`;
+        
+        const originalText = btn.innerHTML;
+        btn.innerHTML = '<div class="loader" style="width: 16px; height: 16px; border-width: 2px;"></div>';
+        btn.disabled = true;
+
+        try {
+            await window.API.register({ username: name, email, password, role: 'donor', blood_group, date_of_birth });
+            // The API doesn't return a token on register, only success message
+            app.showNotification('Registration successful! Please login.', 'success');
+            window.location.hash = 'login';
+        } catch (error) {
+            app.showNotification(error.message || 'Registration failed', 'error');
+        } finally {
+            btn.innerHTML = originalText;
+            btn.disabled = false;
+        }
+    });
+};
+</script>

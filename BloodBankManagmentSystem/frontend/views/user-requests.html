@@ -1,0 +1,66 @@
+<div class="card" style="margin-bottom: 24px; padding: 24px;">
+    <h2 style="margin-bottom: 4px;">Request History</h2>
+    <p style="color: var(--text-secondary); font-size: 14px;">Track the status of your official blood requests and view admin feedback</p>
+</div>
+
+<div class="card">
+    <div class="table-wrapper">
+        <table>
+            <thead>
+                <tr>
+                    <th>Request ID</th>
+                    <th>Component</th>
+                    <th>Quantity</th>
+                    <th>Requested Date</th>
+                    <th>Status</th>
+                    <th>Admin Remarks</th>
+                </tr>
+            </thead>
+            <tbody id="requests-history-body">
+                <tr><td colspan="6" style="text-align: center; padding: 40px;"><div class="loader"></div></td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+window.initUserRequestsView = async function(app) {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    const tbody = document.getElementById('requests-history-body');
+
+    const loadHistory = async () => {
+        try {
+            const res = await window.API.getPatientRequests(user.patient_id);
+            const requests = res.data || [];
+            
+            if (requests.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-secondary); padding: 20px;">No requests found</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = requests.map(r => {
+                let badgeClass = 'badge-orange'; // pending
+                if (r.status === 'approved') badgeClass = 'badge-green';
+                if (r.status === 'rejected') badgeClass = 'badge-red';
+
+                return `
+                    <tr>
+                        <td><strong>#${r.request_id}</strong></td>
+                        <td><span class="badge badge-red" style="font-size: 11px;">${r.component}</span></td>
+                        <td>${r.quantity} ml</td>
+                        <td>${r.requested_date}</td>
+                        <td><span class="badge ${badgeClass}">${r.status}</span></td>
+                        <td style="color: var(--text-secondary); font-size: 13px;">
+                            ${r.admin_remarks || '<span style="opacity: 0.5;">No remarks yet</span>'}
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        } catch (e) {
+            tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--danger);">Error loading history</td></tr>';
+        }
+    };
+
+    loadHistory();
+};
+</script>

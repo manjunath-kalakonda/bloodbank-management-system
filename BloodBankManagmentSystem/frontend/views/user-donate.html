@@ -1,0 +1,110 @@
+<div class="card" style="margin-bottom: 24px; padding: 24px;">
+    <h2 style="margin-bottom: 4px;">Donate Blood</h2>
+    <p style="color: var(--text-secondary); font-size: 14px;">Schedule or log a new blood donation</p>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card" style="text-align: center; border: 2px dashed var(--border-color); padding: 40px;">
+        <div id="eligibility-status" style="margin-bottom: 24px;">
+            <div class="loader"></div>
+        </div>
+        
+        <form id="user-donate-form" style="display: none; max-width: 300px; margin: 0 auto;">
+            <div class="form-group" style="text-align: left;">
+                <label class="form-label" for="donation_date">Date of Donation</label>
+                <input type="date" name="donation_date" class="form-control" required>
+            </div>
+            <div class="form-group" style="text-align: left;">
+                <label class="form-label" for="quantity">Quantity (ml)</label>
+                <input type="number" name="quantity" class="form-control" value="450" min="200" max="500" required>
+            </div>
+            <div class="form-group" style="text-align: left; margin-bottom: 24px;">
+                <label class="form-label" for="remarks">Remarks</label>
+                <input type="text" name="remarks" class="form-control" value="User self-reported donation" placeholder="Any comments..." required>
+            </div>
+            <button type="submit" class="btn btn-primary btn-full" id="donate-btn">
+                <i class="fa-solid fa-heart"></i> Submit Donation
+            </button>
+        </form>
+    </div>
+</div>
+
+<script>
+window.initUserDonateView = async function(app) {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    if (!user.id) return;
+
+    const statusDiv = document.getElementById('eligibility-status');
+    const form = document.getElementById('user-donate-form');
+    
+    form.donation_date.valueAsDate = new Date();
+
+    try {
+        const realDonorId = user.donor_id;
+
+        if (!realDonorId) {
+            statusDiv.innerHTML = `<p style="color: var(--danger);">Account error: Donor profile not found.</p>`;
+            return;
+        }
+
+        const response = await window.API.getDonationsByDonor(realDonorId);
+        const donations = response.data || [];
+        
+        let eligible = true;
+        if (donations.length > 0) {
+            // Sort to get latest
+            donations.sort((a,b) => new Date(b.donation_date) - new Date(a.donation_date));
+            const lastDate = new Date(donations[0].donation_date);
+            const today = new Date();
+            
+            const diffTime = Math.abs(today - lastDate);
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24)); 
+            
+            if (diffDays < 90) {
+                eligible = false;
+                const remaining = 90 - diffDays;
+                statusDiv.innerHTML = `
+                    <div style="font-size: 48px; color: var(--danger); margin-bottom: 16px;"><i class="fa-solid fa-ban"></i></div>
+                    <h3 style="color: var(--danger); margin-bottom: 8px;">Not Currently Eligible</h3>
+                    <p style="color: var(--text-secondary);">You last donated ${diffDays} days ago. You must wait 90 days between donations.</p>
+                    <p style="color: var(--danger); font-weight: bold; margin-top: 10px;">Eligible again in: ${remaining} days</p>
+                `;
+            }
+        }
+
+        if (eligible) {
+            statusDiv.innerHTML = `
+                <div style="font-size: 48px; color: var(--success); margin-bottom: 16px;"><i class="fa-solid fa-check-circle"></i></div>
+                <h3 style="color: var(--success); margin-bottom: 8px;">You Are Eligible!</h3>
+                <p style="color: var(--text-secondary);">Thank you for saving lives. Please record your donation below.</p>
+            `;
+            form.style.display = 'block';
+        }
+
+        form.onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('donate-btn');
+            btn.disabled = true;
+            btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+
+            try {
+                await window.API.createDonation({
+                    donor_id: realDonorId,
+                    quantity: parseInt(form.quantity.value),
+                    donation_date: form.donation_date.value,
+                    remarks: form.remarks.value
+                });
+                app.showNotification('Donation successfully recorded!', 'success');
+                window.initUserDonateView(app);
+            } catch (err) {
+                app.showNotification(err.message || 'Failed to record donation', 'error');
+                btn.disabled = false;
+                btn.innerHTML = '<i class="fa-solid fa-heart"></i> Submit Donation';
+            }
+        };
+
+    } catch (err) {
+        statusDiv.innerHTML = `<p style="color: var(--danger);">Failed to check eligibility.</p>`;
+    }
+};
+</script>

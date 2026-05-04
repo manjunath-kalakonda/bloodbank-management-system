@@ -1,0 +1,177 @@
+<div class="card" style="margin-bottom: 24px; padding: 24px; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h2 style="margin-bottom: 4px;">Donations Record</h2>
+        <p style="color: var(--text-secondary); font-size: 14px;">Log and view raw blood donations</p>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+        <div id="filter-indicator" class="badge badge-orange hidden" style="display: flex; align-items: center; gap: 8px;">
+            <span id="filter-text">Donor: #0</span>
+            <i class="fa-solid fa-circle-xmark" style="cursor: pointer;" id="clear-filter-btn"></i>
+        </div>
+        <div style="position: relative;">
+            <i class="fa-solid fa-search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary);"></i>
+            <input type="text" id="donation-search" class="form-control" placeholder="Search records..." style="padding-left: 36px; width: 250px;">
+        </div>
+        <button class="btn btn-primary" onclick="window.openModal('add-donation-modal')">
+            <i class="fa-solid fa-plus"></i> Record Donation
+        </button>
+    </div>
+</div>
+
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>Record ID</th>
+                <th>Donor ID</th>
+                <th>Donation Date</th>
+                <th>Quantity (ml)</th>
+                <th>Remarks</th>
+            </tr>
+        </thead>
+        <tbody id="donations-table-body">
+            <tr>
+                <td colspan="5" style="text-align: center; padding: 40px;">
+                    <div class="loader"></div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Add Donation Modal -->
+<div class="modal-overlay" id="add-donation-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Record Donation</h2>
+            <button class="btn-close" onclick="window.closeModal('add-donation-modal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body">
+            <form id="add-donation-form">
+                <div class="form-group">
+                    <label class="form-label" for="donor_id">Donor ID</label>
+                    <input type="number" name="donor_id" class="form-control" required placeholder="Enter valid Donor ID">
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="quantity">Quantity (ml)</label>
+                    <input type="number" name="quantity" class="form-control" required min="200" max="500" value="450">
+                    <small style="color: var(--text-secondary); font-size: 12px;">Must be between 200 and 500 ml.</small>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="donation_date">Donation Date</label>
+                    <input type="date" name="donation_date" class="form-control" required>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="remarks">Remarks / Initial Screening</label>
+                    <input type="text" name="remarks" class="form-control" required placeholder="Vital signs normal...">
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="window.closeModal('add-donation-modal')">Cancel</button>
+            <button class="btn btn-primary" id="save-donation-btn" onclick="document.getElementById('add-donation-form').requestSubmit()">Save Record</button>
+        </div>
+    </div>
+</div>
+
+<script>
+window.initDonationsView = async function(app) {
+    const tbody = document.getElementById('donations-table-body');
+    const form = document.getElementById('add-donation-form');
+    const searchInput = document.getElementById('donation-search');
+    const filterIndicator = document.getElementById('filter-indicator');
+    const filterText = document.getElementById('filter-text');
+    
+    let allDonations = [];
+    const donorIdFilter = localStorage.getItem('donor_id_filter');
+
+    form.donation_date.valueAsDate = new Date();
+
+    const renderTable = (donations) => {
+        if (donations.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">No donation records found</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = donations.map(d => `
+            <tr>
+                <td><strong>#${d.donation_id}</strong></td>
+                <td>Donor #${d.donor_id}</td>
+                <td>${d.donation_date}</td>
+                <td><span class="badge badge-green">${d.quantity} ml</span></td>
+                <td style="color: var(--text-secondary); max-width: 250px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${d.remarks || 'None'}</td>
+            </tr>
+        `).join('');
+    };
+
+    const loadDonations = async () => {
+        try {
+            const response = await window.API.getDonations();
+            allDonations = response.data || [];
+            
+            if (donorIdFilter) {
+                const filtered = allDonations.filter(d => String(d.donor_id) === String(donorIdFilter));
+                filterIndicator.classList.remove('hidden');
+                filterIndicator.style.display = 'flex';
+                filterText.textContent = `Donor: #${donorIdFilter}`;
+                // Auto-fill modal for convenience
+                form.donor_id.value = donorIdFilter;
+                renderTable(filtered);
+            } else {
+                renderTable(allDonations);
+            }
+        } catch (error) {
+            tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--danger);">Failed to load donations: ${error.message}</td></tr>`;
+        }
+    };
+
+    // Client-side search filtering
+    searchInput.addEventListener('input', (e) => {
+        const q = e.target.value.toLowerCase();
+        const filtered = allDonations.filter(d => 
+            String(d.donation_id).includes(q) || 
+            String(d.donor_id).includes(q) || 
+            (d.remarks || '').toLowerCase().includes(q)
+        );
+        renderTable(filtered);
+    });
+
+    document.getElementById('clear-filter-btn').addEventListener('click', () => {
+        filterIndicator.classList.add('hidden');
+        filterIndicator.style.display = 'none';
+        renderTable(allDonations);
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('save-donation-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Saving...';
+
+        try {
+            await window.API.createDonation({
+                donor_id: form.donor_id.value,
+                quantity: form.quantity.value,
+                donation_date: form.donation_date.value,
+                remarks: form.remarks.value
+            });
+            app.showNotification('Donation recorded successfully', 'success');
+            window.closeModal('add-donation-modal');
+            form.reset();
+            form.donation_date.valueAsDate = new Date();
+            loadDonations();
+        } catch (error) {
+            app.showNotification(error.message || 'Failed to record donation', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = 'Save Record';
+        }
+    });
+
+    loadDonations();
+    
+    // Clear the filter from storage so it doesn't persist on next direct visit
+    // but keep it active for this view instance
+    localStorage.removeItem('donor_id_filter');
+};
+</script>

@@ -1,0 +1,84 @@
+<div class="card" style="margin-bottom: 24px; padding: 24px; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h2 style="margin-bottom: 4px;">Donors Management</h2>
+        <p style="color: var(--text-secondary); font-size: 14px;">View and manage registered blood donors</p>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+        <div style="position: relative;">
+            <i class="fa-solid fa-search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary);"></i>
+            <input type="text" id="donor-search" class="form-control" placeholder="Search donors..." style="padding-left: 36px; width: 250px;">
+        </div>
+    </div>
+</div>
+
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name / Email</th>
+                <th>Blood Group</th>
+                <th>Date of Birth</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="donors-table-body">
+            <tr>
+                <td colspan="5" style="text-align: center; padding: 40px;">
+                    <div class="loader"></div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+window.initDonorsView = async function(app) {
+    const tbody = document.getElementById('donors-table-body');
+    const searchInput = document.getElementById('donor-search');
+    let donors = [];
+
+    const renderTable = (data) => {
+        if (!data || data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">No donors found</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = data.map(donor => `
+            <tr>
+                <td>#${donor.donor_id}</td>
+                <td>
+                    <div style="font-weight: 500; color: var(--text-primary);">${donor.username || 'Unknown'}</div>
+                    <div style="font-size: 12px; color: var(--text-secondary);">${donor.email || ''}</div>
+                </td>
+                <td><span class="badge ${donor.blood_group ? 'badge-red' : 'badge-orange'}">${donor.blood_group || 'Not Set'}</span></td>
+                <td>${donor.date_of_birth || 'N/A'}</td>
+                <td>
+                    <button class="btn btn-outline" style="padding: 4px 12px;" onclick="localStorage.setItem('donor_id_filter', '${donor.donor_id}'); window.location.hash = 'donations'">
+                        View Donations
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    };
+
+    try {
+        const response = await window.API.getDonors();
+        donors = response.data || [];
+        renderTable(donors);
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--danger);">Failed to load donors: ${error.message}</td></tr>`;
+    }
+
+    // Client-side search filtering
+    searchInput.addEventListener('input', (e) => {
+        const q = e.target.value.toLowerCase();
+        const filtered = donors.filter(d => 
+            (d.username || '').toLowerCase().includes(q) || 
+            (d.email || '').toLowerCase().includes(q) ||
+            (d.blood_group || '').toLowerCase().includes(q)
+        );
+        renderTable(filtered);
+    });
+};
+</script>

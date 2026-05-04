@@ -1,0 +1,83 @@
+<div class="card" style="margin-bottom: 24px; padding: 24px; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h2 style="margin-bottom: 4px;">Patients Management</h2>
+        <p style="color: var(--text-secondary); font-size: 14px;">View and manage registered patients requiring blood</p>
+    </div>
+    <div style="display: flex; gap: 12px; align-items: center;">
+        <div style="position: relative;">
+            <i class="fa-solid fa-search" style="position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-secondary);"></i>
+            <input type="text" id="patient-search" class="form-control" placeholder="Search patients..." style="padding-left: 36px; width: 250px;">
+        </div>
+    </div>
+</div>
+
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name / Email</th>
+                <th>Blood Group</th>
+                <th>Date of Birth</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+        <tbody id="patients-table-body">
+            <tr>
+                <td colspan="5" style="text-align: center; padding: 40px;">
+                    <div class="loader"></div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+window.initPatientsView = async function(app) {
+    const tbody = document.getElementById('patients-table-body');
+    const searchInput = document.getElementById('patient-search');
+    let patients = [];
+
+    const renderTable = (data) => {
+        if (!data || data.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; color: var(--text-secondary);">No patients found</td></tr>';
+            return;
+        }
+
+        tbody.innerHTML = data.map(patient => `
+            <tr>
+                <td>#${patient.patient_id}</td>
+                <td>
+                    <div style="font-weight: 500; color: var(--text-primary);">${patient.username || 'Unknown'}</div>
+                    <div style="font-size: 12px; color: var(--text-secondary);">${patient.email || ''}</div>
+                </td>
+                <td><span class="badge ${patient.blood_group ? 'badge-red' : 'badge-orange'}">${patient.blood_group || 'Not Set'}</span></td>
+                <td>${patient.date_of_birth || 'N/A'}</td>
+                <td>
+                    <button class="btn btn-primary" style="padding: 4px 12px;" onclick="window.location.hash='transfusions'">
+                        Transfuse
+                    </button>
+                </td>
+            </tr>
+        `).join('');
+    };
+
+    try {
+        const response = await window.API.getPatients();
+        patients = response.data || [];
+        renderTable(patients);
+    } catch (error) {
+        tbody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: var(--danger);">Failed to load patients: ${error.message}</td></tr>`;
+    }
+
+    searchInput.addEventListener('input', (e) => {
+        const q = e.target.value.toLowerCase();
+        const filtered = patients.filter(p => 
+            (p.username || '').toLowerCase().includes(q) || 
+            (p.email || '').toLowerCase().includes(q) ||
+            (p.blood_group || '').toLowerCase().includes(q)
+        );
+        renderTable(filtered);
+    });
+};
+</script>

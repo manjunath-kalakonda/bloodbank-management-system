@@ -1,0 +1,79 @@
+<div class="card" style="margin-bottom: 24px; padding: 24px;">
+    <h2 style="margin-bottom: 4px;">Blood Center</h2>
+    <p style="color: var(--text-secondary); font-size: 14px;">Submit a formal request for blood units to the hospital administrators</p>
+</div>
+
+<div class="card" style="max-width: 600px; margin: 0 auto;">
+    <h3 style="margin-bottom: 24px; font-size: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 16px;">New Blood Request</h3>
+    <p style="color: var(--text-secondary); font-size: 13px; margin-bottom: 24px;">Please provide the details of the blood component required. Our administrators will review your request and check current inventory availability.</p>
+    
+    <form id="new-request-form">
+        <div class="form-group">
+            <label class="form-label" for="component">Component Needed</label>
+            <select id="req-component" name="component" class="form-control" required>
+                <option value="">Select component...</option>
+                <option value="RBC">RBC</option>
+                <option value="Plasma">Plasma</option>
+                <option value="Platelets">Platelets</option>
+            </select>
+        </div>
+        <div class="form-group" style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
+            <div>
+                <label class="form-label" for="quantity">Quantity (ml)</label>
+                <input type="number" name="quantity" class="form-control" required min="10" placeholder="e.g. 450">
+            </div>
+            <div>
+                <label class="form-label" for="requested_date">Required By</label>
+                <input type="date" name="requested_date" class="form-control" required>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary" id="submit-request-btn" style="width: 100%; margin-top: 20px; height: 48px; font-weight: 600;">
+            Submit Request
+        </button>
+    </form>
+</div>
+
+<script>
+window.initUserRequestView = async function(app) {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    if (!user.id) return;
+
+    const requestForm = document.getElementById('new-request-form');
+    let realPatientId = user.patient_id;
+
+    if (!realPatientId) {
+        app.showNotification('Error: Patient profile not linked.', 'error');
+        return;
+    }
+
+    // Set default date
+    requestForm.requested_date.valueAsDate = new Date();
+
+    requestForm.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('submit-request-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Submitting...';
+
+        try {
+            await window.API.createBloodRequest({
+                patient_id: realPatientId,
+                component: requestForm.component.value,
+                quantity: requestForm.quantity.value,
+                requested_date: requestForm.requested_date.value
+            });
+            app.showNotification('Blood request submitted successfully!', 'success');
+            requestForm.reset();
+            requestForm.requested_date.valueAsDate = new Date();
+            
+            // Redirect to history to see the pending status
+            setTimeout(() => window.location.hash = 'user-requests', 1500);
+        } catch (error) {
+            app.showNotification(error.message || 'Failed to submit request', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = 'Submit Request';
+        }
+    });
+};
+</script>

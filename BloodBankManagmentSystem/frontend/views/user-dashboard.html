@@ -1,0 +1,87 @@
+<div class="card" style="margin-bottom: 24px; padding: 24px;">
+    <h2 style="margin-bottom: 4px;">My Portal</h2>
+    <p style="color: var(--text-secondary); font-size: 14px;">Welcome back. Here is your blood history.</p>
+</div>
+
+<div class="dashboard-grid">
+    <div class="card stat-card">
+        <div class="stat-icon green"><i class="fa-solid fa-hand-holding-medical"></i></div>
+        <div class="stat-info">
+            <h3>My Donations</h3>
+            <p id="user-total-donations">-</p>
+        </div>
+    </div>
+    <div class="card stat-card">
+        <div class="stat-icon orange"><i class="fa-solid fa-syringe"></i></div>
+        <div class="stat-info">
+            <h3>Blood Received</h3>
+            <p id="user-total-transfusions">-</p>
+        </div>
+    </div>
+</div>
+
+<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 24px;">
+    <!-- Recent Donations -->
+    <div class="card">
+        <h3 style="margin-bottom: 16px; font-size: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">Recent Donations</h3>
+        <ul id="user-donation-list" style="list-style: none; padding: 0;">
+            <div class="loader"></div>
+        </ul>
+    </div>
+
+    <!-- Recent Transfusions -->
+    <div class="card">
+        <h3 style="margin-bottom: 16px; font-size: 16px; border-bottom: 1px solid var(--border-color); padding-bottom: 12px;">Recent Blood Received</h3>
+        <ul id="user-transfusion-list" style="list-style: none; padding: 0;">
+             <div class="loader"></div>
+        </ul>
+    </div>
+</div>
+
+<script>
+window.initUserDashboardView = async function(app) {
+    const user = JSON.parse(localStorage.getItem('user') || '{}');
+    if (!user || user.role === 'admin') return;
+
+    try {
+        const [donationsRes, transfusionsRes] = await Promise.all([
+            window.API.getDonationsByDonor(user.donor_id).catch(() => ({ data: [] })),
+            window.API.getTransfusionsByPatient(user.patient_id).catch(() => ({ data: [] }))
+        ]);
+
+        const donations = donationsRes.data || [];
+        const transfusions = transfusionsRes.data || [];
+
+        document.getElementById('user-total-donations').textContent = donations.length;
+        document.getElementById('user-total-transfusions').textContent = transfusions.length;
+
+        // Populate recent donations
+        const dList = document.getElementById('user-donation-list');
+        if (donations.length === 0) {
+            dList.innerHTML = '<li style="color: var(--text-secondary); text-align: center; padding: 20px;">No donations yet</li>';
+        } else {
+            dList.innerHTML = donations.slice(0, 5).map(d => `
+                <li style="padding: 12px 0; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between;">
+                    <span><i class="fa-solid fa-droplet" style="color: var(--primary-color);"></i> ${d.quantity} ml</span>
+                    <span style="color: var(--text-secondary);">${d.donation_date}</span>
+                </li>
+            `).join('');
+        }
+
+        // Populate recent transfusions
+        const tList = document.getElementById('user-transfusion-list');
+        if (transfusions.length === 0) {
+            tList.innerHTML = '<li style="color: var(--text-secondary); text-align: center; padding: 20px;">No history of blood received</li>';
+        } else {
+            tList.innerHTML = transfusions.slice(0, 5).map(t => `
+                <li style="padding: 12px 0; border-bottom: 1px solid var(--border-color); display: flex; justify-content: space-between;">
+                    <span><i class="fa-solid fa-truck-medical" style="color: var(--warning);"></i> ${t.quantity_used} ml</span>
+                    <span style="color: var(--text-secondary);">${t.transfusion_date}</span>
+                </li>
+            `).join('');
+        }
+    } catch (err) {
+        console.error(err);
+    }
+};
+</script>

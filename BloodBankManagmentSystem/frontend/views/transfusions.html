@@ -1,0 +1,213 @@
+<div class="card" style="margin-bottom: 24px; padding: 24px; display: flex; justify-content: space-between; align-items: center;">
+    <div>
+        <h2 style="margin-bottom: 4px;">Transfusions Record</h2>
+        <p style="color: var(--text-secondary); font-size: 14px;">Log and view blood transfusions</p>
+    </div>
+    <div style="display: flex; gap: 12px;">
+        <button class="btn btn-primary" onclick="window.openModal('add-transfusion-modal')">
+            <i class="fa-solid fa-plus"></i> Issue Blood
+        </button>
+    </div>
+</div>
+
+<div class="table-wrapper">
+    <table>
+        <thead>
+            <tr>
+                <th>Record ID</th>
+                <th>Patient ID</th>
+                <th>Unit ID</th>
+                <th>Transfusion Date</th>
+                <th>Quantity Used (ml)</th>
+                <th>Remarks</th>
+            </tr>
+        </thead>
+        <tbody id="transfusions-table-body">
+            <tr>
+                <td colspan="6" style="text-align: center; padding: 40px;">
+                    <div class="loader"></div>
+                </td>
+            </tr>
+        </tbody>
+    </table>
+</div>
+
+<!-- Add Transfusion Modal -->
+<div class="modal-overlay" id="add-transfusion-modal">
+    <div class="modal">
+        <div class="modal-header">
+            <h2>Issue Blood for Transfusion</h2>
+            <button class="btn-close" onclick="window.closeModal('add-transfusion-modal')"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="modal-body">
+            <form id="add-transfusion-form">
+                <div class="form-group">
+                    <label class="form-label" for="patient_id">Select Patient</label>
+                    <select id="trans-patient-id" name="patient_id" class="form-control" required>
+                        <option value="">Loading patients...</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="component">Component Needed</label>
+                    <select id="trans-component" name="component" class="form-control" required>
+                        <option value="">Select component...</option>
+                        <option value="RBC">RBC</option>
+                        <option value="Plasma">Plasma</option>
+                        <option value="Platelets">Platelets</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="blood_unit_id">Select Compatible unit</label>
+                    <select id="trans-unit-id" name="blood_unit_id" class="form-control" required disabled>
+                        <option value="">Select patient and component first...</option>
+                    </select>
+                    <small id="compatibility-msg" style="display: block; margin-top: 4px; font-size: 12px;"></small>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="quantity_used">Quantity to Issue (ml)</label>
+                    <input type="number" id="trans-quantity" name="quantity_used" class="form-control" required min="10" placeholder="e.g. 450">
+                    <small id="volume-hint" style="color: var(--text-secondary); font-size: 12px;"></small>
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="transfusion_date">Transfusion Date</label>
+                    <input type="date" name="transfusion_date" class="form-control" required>
+                </div>
+                <div class="form-group" style="margin-bottom: 0;">
+                    <label class="form-label" for="remarks">Remarks</label>
+                    <input type="text" name="remarks" class="form-control" required placeholder="Patient stable..." value="Standard issuance">
+                </div>
+            </form>
+        </div>
+        <div class="modal-footer">
+            <button class="btn btn-outline" onclick="window.closeModal('add-transfusion-modal')">Cancel</button>
+            <button class="btn btn-primary" id="save-transfusion-btn" onclick="document.getElementById('add-transfusion-form').requestSubmit()">Issue Record</button>
+        </div>
+    </div>
+</div>
+
+<script>
+window.initTransfusionsView = async function(app) {
+    const tbody = document.getElementById('transfusions-table-body');
+    const form = document.getElementById('add-transfusion-form');
+    const patientSelect = document.getElementById('trans-patient-id');
+    const componentSelect = document.getElementById('trans-component');
+    const unitSelect = document.getElementById('trans-unit-id');
+    const compatMsg = document.getElementById('compatibility-msg');
+    
+    form.transfusion_date.valueAsDate = new Date();
+
+    const loadTransfusions = async () => {
+        try {
+            const response = await window.API.getTransfusions();
+            const data = response.data || [];
+            
+            if (data.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; color: var(--text-secondary);">No transfusion records found</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = data.map(d => `
+                <tr>
+                    <td><strong>#${d.transfusion_id}</strong></td>
+                    <td>Patient #${d.patient_id}</td>
+                    <td>Unit #${d.blood_unit_id}</td>
+                    <td>${d.transfusion_date}</td>
+                    <td><span class="badge badge-orange">${d.quantity_used} ml</span></td>
+                    <td style="color: var(--text-secondary); max-width: 200px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${d.remarks || 'None'}</td>
+                </tr>
+            `).join('');
+        } catch (error) {
+            tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--danger);">Failed to load transfusions: ${error.message}</td></tr>`;
+        }
+    };
+
+    // Load patients for dropdown
+    const loadPatients = async () => {
+        try {
+            const res = await window.API.getPatients();
+            const patients = res.data || [];
+            patientSelect.innerHTML = '<option value="">Select patient...</option>' + 
+                patients.map(p => `<option value="${p.patient_id}">${p.username} (${p.blood_group})</option>`).join('');
+        } catch (e) {
+            patientSelect.innerHTML = '<option value="">Error loading patients</option>';
+        }
+    };
+
+    const fetchCompatibleUnits = async () => {
+        const pId = patientSelect.value;
+        const comp = componentSelect.value;
+        
+        if (!pId || !comp) {
+            unitSelect.disabled = true;
+            unitSelect.innerHTML = '<option value="">Select patient and component first...</option>';
+            compatMsg.textContent = '';
+            return;
+        }
+
+        unitSelect.innerHTML = '<option value="">Searching compatible units...</option>';
+        unitSelect.disabled = true;
+
+        try {
+            const res = await window.API.getCompatibleUnits(pId, comp);
+            const units = res.data || [];
+
+            if (units.length === 0) {
+                unitSelect.innerHTML = '<option value="">No units found</option>';
+                compatMsg.textContent = 'No compatible blood units available';
+                compatMsg.style.color = 'var(--danger)';
+            } else {
+                unitSelect.innerHTML = '<option value="">Select unit...</option>' + 
+                    units.map(u => `<option value="${u.blood_unit_id}" data-qty="${u.quantity}">${u.blood_group} | ${u.component} | ${u.quantity}ml | Expires: ${u.expiry_date}</option>`).join('');
+                unitSelect.disabled = false;
+                compatMsg.textContent = `Found ${units.length} compatible units.`;
+                compatMsg.style.color = 'var(--success)';
+            }
+        } catch (e) {
+            unitSelect.innerHTML = '<option value="">Error fetching units</option>';
+        }
+    };
+
+    patientSelect.addEventListener('change', fetchCompatibleUnits);
+    componentSelect.addEventListener('change', fetchCompatibleUnits);
+
+    unitSelect.addEventListener('change', () => {
+        const selected = unitSelect.options[unitSelect.selectedIndex];
+        const qty = selected.getAttribute('data-qty');
+        if (qty) {
+            document.getElementById('trans-quantity').value = qty;
+            document.getElementById('volume-hint').textContent = `Max available: ${qty}ml`;
+        }
+    });
+
+    form.addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('save-transfusion-btn');
+        btn.disabled = true;
+        btn.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Processing...';
+
+        try {
+            await window.API.createTransfusion({
+                patient_id: form.patient_id.value,
+                blood_unit_id: form.blood_unit_id.value,
+                quantity_used: form.quantity_used.value,
+                transfusion_date: form.transfusion_date.value,
+                remarks: form.remarks.value
+            });
+            app.showNotification('Transfusion recorded successfully', 'success');
+            window.closeModal('add-transfusion-modal');
+            form.reset();
+            form.transfusion_date.valueAsDate = new Date();
+            loadTransfusions();
+        } catch (error) {
+            app.showNotification(error.message || 'Failed to record transfusion', 'error');
+        } finally {
+            btn.disabled = false;
+            btn.innerHTML = 'Issue Record';
+        }
+    });
+
+    loadTransfusions();
+    loadPatients();
+};
+</script>
+
